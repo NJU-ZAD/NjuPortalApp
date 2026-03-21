@@ -30,7 +30,7 @@ class MainActivity : AppCompatActivity() {
                     ) {
                         val ssid = getCurrentSsid()
                         if (ssid == "NJU-WLAN") {
-                            showStatus("检测到已连接 NJU-WLAN，正在尝试自动认证…")
+                            showStatus("已连接 NJU-WLAN，正在自动登录…")
                             autoLoginIfPossible()
                         }
                     }
@@ -49,9 +49,9 @@ class MainActivity : AppCompatActivity() {
     }
     // 权限和Wi-Fi/位置检测工具方法
     private fun getWifiDetectionReason(): String {
-        if (!hasLocationPermission()) return "未授予位置权限，无法检测 Wi-Fi。"
+        if (!hasLocationPermission()) return "未授予定位权限，无法识别 Wi-Fi。"
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        if (wifiManager?.isWifiEnabled == false) return "Wi-Fi 功能已关闭，无法检测 Wi-Fi。"
+        if (wifiManager?.isWifiEnabled == false) return "Wi-Fi 未开启。"
         val locationEnabled =
                 try {
                     val locationMode =
@@ -60,8 +60,8 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     false
                 }
-        if (!locationEnabled) return "系统位置服务未开启，无法检测 Wi-Fi。"
-        return "未知原因，无法检测 Wi-Fi。"
+        if (!locationEnabled) return "定位服务未开启，无法识别 Wi-Fi。"
+        return "无法识别当前 Wi-Fi。"
     }
     // 统一UI状态提示
     private fun showStatus(message: String) {
@@ -126,7 +126,7 @@ class MainActivity : AppCompatActivity() {
         if (hasLocationPermission()) {
             val ssid = getCurrentSsid()
             if (ssid == "NJU-WLAN") {
-                showStatus("已连接 NJU-WLAN，正在尝试自动认证…")
+                showStatus("已连接 NJU-WLAN，正在自动登录…")
                 autoLoginIfPossible()
             }
         }
@@ -167,7 +167,7 @@ class MainActivity : AppCompatActivity() {
                 afterPermissionsReady()
             } else {
                 // 情况 ②：用户拒绝定位权限
-                showStatus("已拒绝位置权限，无法自动检测 Wi-Fi。\n" + "正在检查是否需要自动认证…")
+                showStatus("未授予定位权限，正在检查网络…")
 
                 val (savedUser, savedPass) = Prefs.loadCredentials(this)
                 savedUser?.let { editUsername.setText(it) }
@@ -234,22 +234,22 @@ class MainActivity : AppCompatActivity() {
         val ssid = getCurrentSsid()
 
         if (wifiManager?.isWifiEnabled == false) {
-            showStatus("Wi-Fi 功能未开启，请先打开 Wi-Fi。")
+            showStatus("Wi-Fi 未开启，请先打开。")
             openWifiPanel()
             return
         }
 
         when {
             ssid == "NJU-WLAN" -> {
-                showStatus("已连接 NJU-WLAN，正在尝试自动认证…")
+                showStatus("已连接 NJU-WLAN，正在自动登录…")
                 autoLoginIfPossible()
             }
             ssid != null -> {
-                showStatus("当前 Wi-Fi：$ssid。\n请先连接 NJU-WLAN，再返回本应用。")
+                showStatus("当前 Wi-Fi：$ssid\n请连接 NJU-WLAN。")
                 showWifiHintDialog()
             }
             else -> {
-                showStatus("无法读取当前 Wi-Fi（可能未开启系统位置），\n正在检查是否需要自动认证…")
+                showStatus("无法识别当前 Wi-Fi，正在检查网络…")
                 maybeAutoLoginWithoutWifiCheck()
             }
         }
@@ -262,7 +262,7 @@ class MainActivity : AppCompatActivity() {
         if (hasValidCredentials()) {
             doLogin(auto = true)
         } else {
-            showStatus("已连接 NJU-WLAN，请输入用户名和密码后点击“登录校园网”。")
+            showStatus("已连接 NJU-WLAN，请输入用户名和密码。")
         }
     }
 
@@ -270,7 +270,7 @@ class MainActivity : AppCompatActivity() {
     // 3. 无法检测 Wi-Fi 场景下：是否需要自动登录？
     // ─────────────────────────────
     private fun enterManualConfirmMode(message: String? = null) {
-        showStatus(message ?: ("无法自动判断当前网络。\n" + "请确认已连接 NJU-WLAN 后，再手动点击“登录校园网”或“退出登录”。"))
+        showStatus(message ?: "无法识别当前网络。\n请确认已连接 NJU-WLAN。")
     }
 
     private fun checkInternetReachable(callback: (Boolean) -> Unit) {
@@ -307,21 +307,21 @@ class MainActivity : AppCompatActivity() {
 
         // 如果没有凭据 或 自动登录已经尝试过 → 无需自动处理
         if (user.isNullOrEmpty() || pass.isNullOrEmpty() || autoLoginAlreadyTried) {
-            enterManualConfirmMode("$reason\n请确认已连接 NJU-WLAN 后，再进行登录或退出。")
+            enterManualConfirmMode("$reason\n请确认已连接 NJU-WLAN。")
             return
         }
 
         // 标记已尝试
         autoLoginAlreadyTried = true
-        showStatus("正在检测外网连通性…")
+        showStatus("正在检测网络…")
 
         checkInternetReachable { reachable ->
             if (reachable) {
                 enterManualConfirmMode(
-                        "当前网络已可访问外网，无需自动认证。\n" + "如仍无法上网，请确认已连接 NJU-WLAN 后，再手动点击“登录校园网”。"
+                        "当前网络已可上网，无需自动登录。"
                 )
             } else {
-                showStatus("当前网络未连通，正在尝试自动认证…")
+                showStatus("网络未连通，正在自动登录…")
                 editUsername.setText(user)
                 editPassword.setText(pass)
                 doLogin(auto = true)
@@ -339,9 +339,9 @@ class MainActivity : AppCompatActivity() {
         // 能确定 SSID 且不是 NJU-WLAN → 拦截
         if (canCheckWifi && ssid != "NJU-WLAN") {
             btnLogin.isEnabled = true
-            showStatus("当前 Wi-Fi：$ssid。\n" + "未连接 NJU-WLAN，无法认证，请先切换到 NJU-WLAN。")
+            showStatus("当前 Wi-Fi：$ssid\n请先连接 NJU-WLAN。")
             if (!auto) {
-                Toast.makeText(this, "请先连接 NJU-WLAN 后再登录。", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "请先连接 NJU-WLAN。", Toast.LENGTH_LONG).show()
                 showWifiHintDialog()
             }
             return
@@ -349,7 +349,7 @@ class MainActivity : AppCompatActivity() {
 
         // 无法确定 SSID（情况 ① / ②）→ 提醒用户自己确认 Wi-Fi
         if (!canCheckWifi) {
-            showStatus("无法获取当前 Wi-Fi 信息。\n" + "请确认已连接到 NJU-WLAN 后再登录。")
+            showStatus("无法识别当前 Wi-Fi，请确认已连接 NJU-WLAN。")
         }
 
         val username = editUsername.text.toString().trim()
@@ -357,27 +357,26 @@ class MainActivity : AppCompatActivity() {
 
         if (username.isEmpty() || password.isEmpty()) {
             if (!auto) {
-                Toast.makeText(this, "请先输入用户名和密码。", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "请输入用户名和密码。", Toast.LENGTH_SHORT).show()
             }
             return
         }
 
         setLoginLogoutEnabled(false, btnLogout.isEnabled)
-        showStatus(if (auto) "自动认证中…" else "正在认证…")
+        showStatus(if (auto) "自动登录中…" else "正在登录…")
 
         PortalClient.login(username, password) { success, msg ->
             runOnUiThread {
                 btnLogin.isEnabled = true
-                showStatus(msg)
-
                 val proxyErrorMsg = "网络返回为空，可能是代理导致，请关闭代理服务器后重试"
                 val mobileDataErrorMsg = "Unable to resolve host \"p2.nju.edu.cn\": No address associated with hostname"
                 val ssid = getCurrentSsid()
 
                 if (!success && msg == proxyErrorMsg) {
+                    showStatus("网络异常，请关闭代理后重试。")
                     AlertDialog.Builder(this)
                         .setTitle("网络异常")
-                        .setMessage("检测到网络异常，可能是代理服务器导致。请关闭代理后重试。")
+                        .setMessage("可能存在代理，请关闭后重试。")
                         .setPositiveButton("确定", null)
                         .show()
                     setCredentialsEditable(true)
@@ -386,11 +385,11 @@ class MainActivity : AppCompatActivity() {
 
                 // 新增：捕捉数据流量导致的认证失败
                 if (!success && msg.contains(mobileDataErrorMsg) && ssid == "NJU-WLAN") {
-                    showStatus("请关闭数据流量后再登录校园网。")
-                    Toast.makeText(this, "请关闭数据流量后重试。", Toast.LENGTH_LONG).show()
+                    showStatus("请关闭移动数据后再登录。")
+                    Toast.makeText(this, "请关闭移动数据后重试。", Toast.LENGTH_LONG).show()
                     AlertDialog.Builder(this)
-                        .setTitle("关闭数据流量")
-                        .setMessage("检测到数据流量已开启，请关闭数据流量后再登录。点击“去关闭”打开网络设置。")
+                        .setTitle("关闭移动数据")
+                        .setMessage("检测到移动数据已开启，请关闭后再登录。")
                         .setPositiveButton("去关闭") { _, _ -> openWifiPanel() }
                         .setNegativeButton("取消", null)
                         .show()
@@ -403,21 +402,23 @@ class MainActivity : AppCompatActivity() {
                     setCredentialsEditable(false)
                     if (auto) btnLogin.isEnabled = false
                     if (!auto) autoLoginAlreadyTried = false
-                    Toast.makeText(this, if (auto) "自动认证成功！" else "认证成功！", Toast.LENGTH_LONG).show()
+                    showStatus(if (auto) "自动登录成功" else "登录成功")
+                    Toast.makeText(this, if (auto) "自动登录成功" else "登录成功", Toast.LENGTH_LONG).show()
                 } else {
                     if (auto) {
                         val canCheckWifi = hasLocationPermission() && ssid != null
                         if (!canCheckWifi) {
                             // 无法检测Wi-Fi时，自动认证失败只提示用户自行确认Wi-Fi，并说明原因
                             val reason = getWifiDetectionReason()
-                            txtStatus.text = reason + "\n请确认已连接 NJU-WLAN 后，手动点击“登录校园网”。"
+                            txtStatus.text = "$reason\n请确认已连接 NJU-WLAN 后手动登录。"
                         } else {
                             // 能检测Wi-Fi时，仍显示具体失败消息
-                            txtStatus.text = "自动认证失败：$msg\n\n" + "请确认已连接 NJU-WLAN 后，手动点击“登录校园网”。"
+                            txtStatus.text = "自动登录失败：$msg\n请手动重试。"
                         }
                     } else {
                         setCredentialsEditable(true)
-                        Toast.makeText(this, "认证失败：$msg", Toast.LENGTH_LONG).show()
+                        showStatus("登录失败：$msg")
+                        Toast.makeText(this, "登录失败：$msg", Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -433,23 +434,23 @@ class MainActivity : AppCompatActivity() {
 
         // 能确定 SSID 且不是 NJU-WLAN → 不执行退出
         if (canCheckWifi && ssid != "NJU-WLAN") {
-            showStatus("当前 Wi-Fi：$ssid。\n" + "未连接 NJU-WLAN，无法退出登录。")
-            Toast.makeText(this, "请在 NJU-WLAN 下再执行退出登录。", Toast.LENGTH_SHORT).show()
+            showStatus("当前 Wi-Fi：$ssid\n请连接 NJU-WLAN 后再退出。")
+            Toast.makeText(this, "请连接 NJU-WLAN 后再退出。", Toast.LENGTH_SHORT).show()
             return
         }
 
         // 无法确定 SSID → 提醒用户自己确认 Wi-Fi，但继续尝试退出
         if (!canCheckWifi) {
-            showStatus("无法获取当前 Wi-Fi，将直接尝试退出登录。\n" + "请确认已连接 NJU-WLAN。")
+            showStatus("无法识别当前 Wi-Fi，继续尝试退出…")
         }
 
         if (!hasValidCredentials()) {
-            showStatus("未检测到已保存的账号信息，无需退出。")
+            showStatus("未保存账号信息。")
             return
         }
 
         setLoginLogoutEnabled(btnLogin.isEnabled, false)
-        showStatus("正在退出登录…")
+        showStatus("正在退出…")
 
         PortalClient.logout { success, msg ->
             runOnUiThread {
@@ -464,11 +465,11 @@ class MainActivity : AppCompatActivity() {
                     btnLogin.isEnabled = true
                     autoLoginAlreadyTried = false
 
-                    showStatus("已退出登录，并清除本地账号密码。")
-                    Toast.makeText(this, "已退出登录。", Toast.LENGTH_SHORT).show()
+                    showStatus("已退出并清除本地账号。")
+                    Toast.makeText(this, "已退出", Toast.LENGTH_SHORT).show()
                 } else {
-                    showStatus("退出登录失败：$msg")
-                    Toast.makeText(this, "退出登录失败：$msg", Toast.LENGTH_LONG).show()
+                    showStatus("退出失败：$msg")
+                    Toast.makeText(this, "退出失败：$msg", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -501,11 +502,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showWifiHintDialog() {
         AlertDialog.Builder(this)
-                .setTitle("前往连接 NJU-WLAN")
+                .setTitle("连接 NJU-WLAN")
                 .setMessage(
-                        "当前未连接 NJU-WLAN。\n\n" +
-                                "点击“去连接”将打开系统的 Wi-Fi 设置页面，" +
-                                "请在其中选择并连接 NJU-WLAN，连接成功后返回本应用。"
+                        "当前未连接 NJU-WLAN。\n点击“去连接”打开 Wi-Fi 设置。"
                 )
                 .setPositiveButton("去连接") { _, _ -> openWifiPanel() }
                 .setNegativeButton("取消", null)
