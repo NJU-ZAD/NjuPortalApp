@@ -78,6 +78,7 @@ class MainActivity : AppCompatActivity() {
 
     // 防止自动登录重复触发
     private var autoLoginAlreadyTried = false
+    private var wifiReceiverRegistered = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,11 +102,20 @@ class MainActivity : AppCompatActivity() {
         val filter = android.content.IntentFilter()
         filter.addAction(android.net.wifi.WifiManager.NETWORK_STATE_CHANGED_ACTION)
         filter.addAction(android.net.ConnectivityManager.CONNECTIVITY_ACTION)
-        registerReceiver(wifiStateReceiver, filter)
+        androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                wifiStateReceiver,
+                filter,
+                androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
+        wifiReceiverRegistered = true
     }
     // 新增：注销 Wi-Fi 状态变化监听器，防止泄漏
     override fun onDestroy() {
-        unregisterReceiver(wifiStateReceiver)
+        if (wifiReceiverRegistered) {
+            unregisterReceiver(wifiStateReceiver)
+            wifiReceiverRegistered = false
+        }
         super.onDestroy()
     }
 

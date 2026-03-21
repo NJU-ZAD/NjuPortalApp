@@ -13,5 +13,5 @@
   3. Check "Allow GitHub Actions to create and approve pull requests" if available.
 * Before releasing a new version, update `versionCode` (increment) and `versionName` (e.g. "1.1") in `app/build.gradle` to ensure correct APK version.
 * After editing, tag and push:
-  * git tag v1.1
-  * git push origin v1.1
+  * git tag v1.2
+  * git push origin v1.2
